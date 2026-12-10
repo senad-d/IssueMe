@@ -30,7 +30,7 @@ import { registerReopenIssueTool } from "./reopen-issue.ts";
 import { registerSubIssueTools } from "./sub-issue.ts";
 import { registerSyncIssuesTool } from "./sync-issues.ts";
 import { registerUpdateIssueTool } from "./update-issue.ts";
-import { issueMeResultPolicyPromptGuideline, type IssueMeToolRegistrationOptions } from "./runtime.ts";
+import { ISSUEME_OUTPUT_SCHEMA, issueMeResultPolicyPromptGuideline, type IssueMeToolRegistrationOptions } from "./runtime.ts";
 
 export function registerIssueMeTools(pi: ExtensionAPI, options: IssueMeToolRegistrationOptions = {}) {
 	const piWithResultPolicy = withIssueMeResultPolicyPrompt(pi);
@@ -83,11 +83,13 @@ function withIssueMeResultPolicyPrompt(pi: ExtensionAPI): ExtensionAPI {
 function withResultPolicyGuideline<TParams extends TSchema, TDetails, TState>(
 	tool: ToolDefinition<TParams, TDetails, TState>,
 ): ToolDefinition<TParams, TDetails, TState> {
-	return {
+	const withGuideline = {
 		...tool,
 		promptGuidelines: [
 			...(tool.promptGuidelines ?? []),
 			issueMeResultPolicyPromptGuideline(tool.name),
 		],
 	};
+	// Assigned, not spread: Pi versions before structured results do not type the field.
+	return Object.assign(withGuideline, { outputSchema: ISSUEME_OUTPUT_SCHEMA });
 }

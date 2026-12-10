@@ -110,6 +110,7 @@ test("all IssueMe tools expose prompt metadata and strict schemas", () => {
 		assert.ok(tool.description, `${name} missing description`);
 		assert.ok(tool.promptSnippet, `${name} missing promptSnippet`);
 		assert.ok(tool.promptGuidelines?.length, `${name} missing promptGuidelines`);
+		assert.equal(tool.outputSchema?.properties?.result !== undefined, true, `${name} missing outputSchema`);
 		assert.ok(tool.promptGuidelines.every((guideline) => guideline.includes(name)), `${name} guidelines must name the tool`);
 		assert.equal(tool.parameters.additionalProperties, false, `${name} schema should be strict`);
 	}
