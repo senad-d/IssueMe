@@ -3,6 +3,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
+import { Check } from "typebox/value";
+
 import {
 	DEFAULT_CONFIG_PATH,
 	MAX_CACHE_COMMENTS,
@@ -38,6 +40,7 @@ import {
 	safeToolError,
 	sanitizeGitHubLoginList,
 	sanitizeStringList,
+	ISSUEME_OUTPUT_SCHEMA,
 	toolText,
 	writeAndSummarizeIssue,
 } from "../src/tools/runtime.ts";
@@ -437,6 +440,15 @@ test("toolText and boundToolDetails preserve safe details while bounding every p
 	assert.equal(short.content[0].text, "short output");
 	assert.equal(short.details.result, "success");
 	assert.equal(short.details.truncated, undefined);
+	assert.equal(short.structuredContent, short.details);
+
+	const partial = toolText("cache write failed", { result: "partial_success", needsSync: true, cacheUpdated: false });
+	assert.deepEqual(
+		[partial.structuredContent.result, partial.structuredContent.needsSync],
+		["partial_success", true],
+	);
+	assert.ok(Check(ISSUEME_OUTPUT_SCHEMA, JSON.parse(JSON.stringify(partial.structuredContent))));
+	assert.equal(Check(ISSUEME_OUTPUT_SCHEMA, { status: "no result field" }), false);
 
 	const long = toolText("x".repeat(MAX_TOOL_TEXT_CHARS + 20), { truncation: { previous: true } });
 	assert.match(long.content[0].text, /IssueMe tool output truncated/);

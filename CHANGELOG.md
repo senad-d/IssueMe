@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - Unreleased
+
+### Added
+
+- Expose bounded tool details as structured results with a shared output schema for programmatic callers.
+
 ## 0.1.9 - Unreleased
 
 ### Added

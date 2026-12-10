@@ -1,4 +1,5 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
 
 import {
 	MAX_CACHE_COMMENTS,
@@ -347,12 +348,29 @@ export function isAbortError(error: unknown): boolean {
  */
 export function toolText(text: string, details: IssueMeToolDetails = {}) {
 	const content = truncateToolText(text);
-	const detailsWithTruncation = withToolTextTruncation(details, content, text.length);
+	const bounded = boundToolDetails(withToolTextTruncation(details, content, text.length));
 	return {
 		content: [{ type: "text" as const, text: content.text }],
-		details: boundToolDetails(detailsWithTruncation),
+		details: bounded,
+		// The same bounded details as the public result: a caller that runs tools from code
+		// (Pi's ctx.executeTool) gets no `details`, only this, and must see partial_success.
+		structuredContent: bounded,
 	};
 }
+
+/**
+ * Output schema of every IssueMe tool: the bounded details. Only the fields a caller decides
+ * on are named; the rest differ per tool.
+ */
+export const ISSUEME_OUTPUT_SCHEMA = Type.Object(
+	{
+		result: Type.Union([Type.Literal("success"), Type.Literal("partial_success"), Type.Literal("error")]),
+		status: Type.Optional(Type.String()),
+		needsSync: Type.Optional(Type.Boolean()),
+		cacheUpdated: Type.Optional(Type.Boolean()),
+	},
+	{ additionalProperties: true },
+);
 
 function withToolTextTruncation(details: IssueMeToolDetails, content: { text: string; truncated: boolean }, totalChars: number): IssueMeToolDetails {
 	if (content.truncated) {
