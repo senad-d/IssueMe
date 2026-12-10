@@ -1,3 +1,4 @@
+import type { JsonObject, JsonValue } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
@@ -352,10 +353,26 @@ export function toolText(text: string, details: IssueMeToolDetails = {}) {
 	return {
 		content: [{ type: "text" as const, text: content.text }],
 		details: bounded,
-		// The same bounded details as the public result: a caller that runs tools from code
-		// (Pi's ctx.executeTool) gets no `details`, only this, and must see partial_success.
-		structuredContent: bounded,
+		// Programmatic callers receive this instead of details. Omit nested undefined values
+		// to meet Pi's JSON-only structured-content contract without changing legacy details.
+		structuredContent: toToolJsonObject(bounded),
 	};
+}
+
+function toToolJsonObject(value: object): JsonObject {
+	return Object.fromEntries(
+		Object.entries(value)
+			.filter(([, item]) => item !== undefined)
+			.map(([key, item]): [string, JsonValue] => [key, toToolJsonValue(item)]),
+	);
+}
+
+function toToolJsonValue(value: unknown): JsonValue {
+	if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+	if (typeof value === "number") return Number.isFinite(value) ? value : null;
+	if (Array.isArray(value)) return value.map(toToolJsonValue);
+	if (typeof value === "object") return toToolJsonObject(value);
+	return null;
 }
 
 /**
