@@ -440,14 +440,14 @@ test("toolText and boundToolDetails preserve safe details while bounding every p
 	assert.equal(short.content[0].text, "short output");
 	assert.equal(short.details.result, "success");
 	assert.equal(short.details.truncated, undefined);
-	assert.equal(short.structuredContent, short.details);
+	assert.deepEqual(short.structuredContent, short.details);
 
 	const partial = toolText("cache write failed", { result: "partial_success", needsSync: true, cacheUpdated: false });
 	assert.deepEqual(
 		[partial.structuredContent.result, partial.structuredContent.needsSync],
 		["partial_success", true],
 	);
-	assert.ok(Check(ISSUEME_OUTPUT_SCHEMA, JSON.parse(JSON.stringify(partial.structuredContent))));
+	assert.ok(Check(ISSUEME_OUTPUT_SCHEMA, partial.structuredContent));
 	assert.equal(Check(ISSUEME_OUTPUT_SCHEMA, { status: "no result field" }), false);
 
 	const long = toolText("x".repeat(MAX_TOOL_TEXT_CHARS + 20), { truncation: { previous: true } });
@@ -455,6 +455,34 @@ test("toolText and boundToolDetails preserve safe details while bounding every p
 	assert.equal(long.details.truncated, true);
 	assert.equal(long.details.truncation.previous, true);
 	assert.ok(long.details.truncation.content);
+});
+
+test("toolText structured content is JSON-only for success, partial success, and handled errors", () => {
+	for (const result of ["success", "partial_success", "error"]) {
+		const output = toolText("bounded result", {
+			result,
+			status: undefined,
+			needsSync: result === "partial_success",
+			cacheUpdated: false,
+			truncation: { nested: { absent: undefined, nullable: null, flags: [true, false, undefined], label: "safe", count: 2, nonFinite: Infinity } },
+			error: { code: "fixture", message: "safe", details: { absent: undefined, nullable: null, flags: [true, false] } },
+		});
+		assert.ok(Check(ISSUEME_OUTPUT_SCHEMA, output.structuredContent));
+		assert.deepEqual(output.structuredContent, JSON.parse(JSON.stringify(output.details)));
+		assert.equal(Object.hasOwn(output.structuredContent, "status"), false);
+		assert.equal(Object.hasOwn(output.structuredContent.error.details, "absent"), false);
+		assert.equal(output.structuredContent.result, result);
+		assert.equal(output.structuredContent.needsSync, result === "partial_success");
+		assert.equal(output.structuredContent.cacheUpdated, false);
+		assert.deepEqual(output.structuredContent.truncation.nested, { nullable: null, flags: [true, false, null], label: "safe", count: 2, nonFinite: null });
+		assert.equal(Object.hasOwn(output.details.truncation.nested, "absent"), true);
+		assert.equal(Object.hasOwn(output.details, "status"), true, "legacy details must remain unchanged");
+	}
+
+	const truncated = toolText("x".repeat(MAX_TOOL_TEXT_CHARS + 20), { truncation: { previous: true } });
+	assert.deepEqual(truncated.structuredContent, JSON.parse(JSON.stringify(truncated.details)));
+	assert.ok(truncated.structuredContent.truncation.content);
+	assert.equal(truncated.structuredContent.truncated, true);
 });
 
 test("safe errors and partial-success helpers sanitize Node, domain, nested, and unknown failures", () => {

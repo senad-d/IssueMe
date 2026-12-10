@@ -6,6 +6,10 @@
 
 - Expose bounded tool details as structured results with a shared output schema for programmatic callers.
 
+### Fixed
+
+- Serialize structured results as JSON while preserving legacy details, fixing Pi 1.8.0 typechecking on clean lockfile installs.
+
 ## 0.1.9 - Unreleased
 
 ### Added
